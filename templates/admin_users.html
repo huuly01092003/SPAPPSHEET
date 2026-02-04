@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản lý Users - GKHL</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .admin-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .user-modal .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .user-modal .form-label {
+            display: block;
+            margin-bottom: 0.3rem;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .user-modal input,
+        .user-modal select {
+            width: 100%;
+            padding: 0.6rem;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            color: var(--text-primary);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="header-content">
+                <h1>👥 Quản lý Người dùng</h1>
+                <p class="subtitle">Phân quyền Admin và User cho hệ thống</p>
+            </div>
+            <div class="header-actions">
+                <a href="{{ url_for('index') }}" class="btn btn-secondary">🏠 Về Trang Chủ</a>
+                <div class="theme-toggle">
+                    <button class="theme-btn" onclick="toggleTheme()" id="themeBtn">
+                        <span class="theme-btn-slider" id="themeSlider">🌙</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <div class="toolbar">
+            <div class="toolbar-left">
+                <button class="btn btn-primary" onclick="showUserModal()">
+                    <span class="btn-icon">+</span> Thêm User
+                </button>
+                <button class="btn btn-secondary" onclick="loadUsers()">
+                    🔄 Làm mới
+                </button>
+            </div>
+            <div class="toolbar-right">
+                <span class="row-count">Tổng: <strong id="totalUsers">0</strong> users</span>
+            </div>
+        </div>
+
+        <div class="spreadsheet-container">
+            <div class="loading" id="loadingUsers">
+                <div class="spinner"></div>
+                <p>Đang tải danh sách user...</p>
+            </div>
+            <div class="spreadsheet-wrapper" id="userTableWrapper" style="display: none;">
+                <table class="spreadsheet">
+                    <thead>
+                        <tr>
+                            <th class="row-num-col">#</th>
+                            <th>Username</th>
+                            <th>Họ và Tên</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Trạng thái</th>
+                            <th class="action-col">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody id="userTableBody">
+                        <!-- Dynamic users -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- User Edit Modal -->
+    <div class="modal-overlay" id="userModalOverlay" onclick="hideUserModal()">
+        <div class="modal user-modal" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h2 id="modalTitle">Thêm User mới</h2>
+                <button class="modal-close" onclick="hideUserModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="userForm">
+                    <div class="form-group">
+                        <label class="form-label">Username (Tài khoản)</label>
+                        <input type="text" id="u_username" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Mật khẩu</label>
+                        <input type="password" id="u_password">
+                        <small style="color:var(--text-muted); font-size: 0.7rem;">Để trống nếu không muốn đổi mật khẩu
+                            (khi edit)</small>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Họ và Tên</label>
+                        <input type="text" id="u_full_name">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Email</label>
+                        <input type="email" id="u_email">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Role (Quyền)</label>
+                        <select id="u_role">
+                            <option value="user">User (Chỉ xem)</option>
+                            <option value="admin">Admin (Toàn quyền)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Trạng thái</label>
+                        <select id="u_status">
+                            <option value="1">Hoạt động</option>
+                            <option value="0">Ngừng hoạt động</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="hideUserModal()">Hủy</button>
+                <button class="btn btn-primary" onclick="saveUser()">Lưu thay đổi</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast">
+        <span class="toast-icon" id="toastIcon">✓</span>
+        <span class="toast-message" id="toastMessage"></span>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+    <script>
+        // Admin specific logic
+        let usersList = [];
+        let editingUser = null;
+
+        async function loadUsers() {
+            document.getElementById('loadingUsers').style.display = 'flex';
+            document.getElementById('userTableWrapper').style.display = 'none';
+
+            try {
+                const res = await fetch('/api/users');
+                const result = await res.json();
+                if (result.success) {
+                    usersList = result.data;
+                    renderUsers();
+                }
+            } catch (e) {
+                showToast('Lỗi tải người dùng', 'error');
+            } finally {
+                document.getElementById('loadingUsers').style.display = 'none';
+                document.getElementById('userTableWrapper').style.display = 'block';
+            }
+        }
+
+        function renderUsers() {
+            const tbody = document.getElementById('userTableBody');
+            document.getElementById('totalUsers').textContent = usersList.length;
+
+            tbody.innerHTML = usersList.map((u, i) => `
+                <tr>
+                    <td class="row-num-col">${i + 1}</td>
+                    <td><strong>${u.username}</strong></td>
+                    <td>${u.full_name || '-'}</td>
+                    <td>${u.email || '-'}</td>
+                    <td><span class="badge ${u.role === 'admin' ? 'badge-primary' : 'badge-secondary'}">${u.role}</span></td>
+                    <td><span class="badge ${u.status == '1' || u.status === 1 ? 'badge-success' : 'badge-danger'}">${u.status == '1' || u.status === 1 ? 'Hoạt động' : 'Ngừng hoạt động'}</span></td>
+                    <td class="action-col">
+                        <button class="btn-icon-only" onclick="editUser(${i})">✏️</button>
+                        <button class="btn-icon-only" onclick="deleteUser(${i})">🗑️</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function editUser(idx) {
+            showUserModal(idx);
+        }
+
+        function showUserModal(idx = null) {
+            editingUser = idx !== null ? usersList[idx] : null;
+            document.getElementById('modalTitle').textContent = editingUser ? 'Chỉnh sửa User' : 'Thêm User mới';
+
+            document.getElementById('u_username').value = editingUser ? editingUser.username : '';
+            document.getElementById('u_username').disabled = !!editingUser;
+            document.getElementById('u_password').value = '';
+            document.getElementById('u_full_name').value = editingUser ? editingUser.full_name : '';
+            document.getElementById('u_email').value = editingUser ? editingUser.email : '';
+            document.getElementById('u_role').value = editingUser ? editingUser.role : 'user';
+            document.getElementById('u_status').value = editingUser ? (editingUser.status || '1') : '1';
+
+            document.getElementById('userModalOverlay').classList.add('active');
+        }
+
+        function hideUserModal() {
+            document.getElementById('userModalOverlay').classList.remove('active');
+        }
+
+        async function saveUser() {
+            const data = {
+                username: document.getElementById('u_username').value,
+                full_name: document.getElementById('u_full_name').value,
+                email: document.getElementById('u_email').value,
+                role: document.getElementById('u_role').value,
+                status: document.getElementById('u_status').value
+            };
+
+            const password = document.getElementById('u_password').value;
+            if (password) data.password = password;
+            else if (!editingUser) {
+                showToast('Vui lòng nhập mật khẩu cho user mới', 'error');
+                return;
+            }
+
+            if (editingUser) {
+                data['Row ID'] = editingUser['Row ID'];
+            }
+
+            try {
+                const res = await fetch('/api/users', {
+                    method: editingUser ? 'PUT' : 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await res.json();
+                if (result.success) {
+                    showToast('Đã lưu thành công', 'success');
+                    hideUserModal();
+                    loadUsers();
+                } else {
+                    showToast(result.error, 'error');
+                }
+            } catch (e) {
+                showToast('Lỗi server', 'error');
+            }
+        }
+
+        async function deleteUser(idx) {
+            const user = usersList[idx];
+            if (!confirm(`Xóa user ${user.username}?`)) return;
+
+            try {
+                const res = await fetch('/api/users', {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 'Row ID': user['Row ID'], username: user.username })
+                });
+                const result = await res.json();
+                if (result.success) {
+                    showToast('Đã xóa user', 'success');
+                    loadUsers();
+                }
+            } catch (e) { showToast('Lỗi xóa user', 'error'); }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadUsers);
+    </script>
+</body>
+
+</html>

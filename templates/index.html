@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GKHL Management - Spreadsheet</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <h1>📋 GKHL Spreadsheet</h1>
+                <p class="subtitle">Chỉnh sửa trực tiếp như Google Sheets</p>
+            </div>
+            <div class="header-actions">
+                <div class="user-info">
+                    <span class="user-name" id="currentUserDisplay">...</span>
+                    <span class="user-role" id="currentUserRole"></span>
+                    <a href="{{ url_for('logout') }}" class="btn-logout" title="Đăng xuất">🚪</a>
+                </div>
+                <!-- Admin Link -->
+                <a href="{{ url_for('admin_users') }}" class="btn btn-secondary admin-only" style="display: none;"
+                    id="adminBtn">
+                    🛡️ Quản lý Users
+                </a>
+                <!-- Theme Toggle -->
+                <div class="theme-toggle">
+                    <button class="theme-btn" onclick="toggleTheme()" id="themeBtn" title="Chuyển đổi giao diện">
+                        <span class="theme-btn-slider" id="themeSlider">🌙</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Toolbar -->
+        <div class="toolbar">
+            <div class="toolbar-left">
+                <div class="admin-only" style="display: none;">
+                    <button class="btn btn-primary" onclick="addNewRow()">
+                        <span class="btn-icon">+</span> Thêm dòng
+                    </button>
+                    <button class="btn btn-danger" onclick="deleteSelectedRows()" id="deleteSelectedBtn"
+                        style="display: none;">
+                        🗑️ Xóa đã chọn (<span id="selectedCount">0</span>)
+                    </button>
+                </div>
+                <button class="btn btn-secondary" onclick="loadData()">
+                    🔄 Làm mới
+                </button>
+                <div class="btn-divider"></div>
+                <button class="btn btn-success" onclick="exportExcel()">
+                    📥 Tải Excel
+                </button>
+                <div class="admin-only" style="display: none; display: flex; gap: 0.75rem;">
+                    <button class="btn btn-info" onclick="downloadTemplate()">
+                        📄 Tải Template
+                    </button>
+                    <button class="btn btn-warning" onclick="triggerImport()">
+                        📤 Nhập Excel
+                    </button>
+                </div>
+                <input type="file" id="importFile" accept=".xlsx,.xls" style="display: none;"
+                    onchange="importExcel(this)">
+            </div>
+            <div class="toolbar-right">
+                <div class="search-box">
+                    <input type="text" id="searchInput" placeholder="🔍 Tìm kiếm..." onkeyup="filterTable()">
+                </div>
+                <span class="row-count">Tổng: <strong id="totalRows">0</strong> dòng</span>
+            </div>
+        </div>
+
+        <!-- Spreadsheet Table -->
+        <div class="spreadsheet-container">
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>Đang tải dữ liệu...</p>
+            </div>
+            <div class="spreadsheet-wrapper" id="spreadsheetWrapper" style="display: none;">
+                <table class="spreadsheet" id="spreadsheet">
+                    <thead id="tableHeader">
+                        <!-- Dynamic headers -->
+                    </thead>
+                    <tbody id="tableBody">
+                        <!-- Dynamic rows -->
+                    </tbody>
+                </table>
+            </div>
+            <div class="empty-state" id="emptyState" style="display: none;">
+                <div class="empty-icon">📭</div>
+                <p>Không có dữ liệu. Bấm "Thêm dòng" để bắt đầu.</p>
+            </div>
+        </div>
+
+        <!-- Status Bar -->
+        <div class="status-bar">
+            <span id="statusMessage">Sẵn sàng</span>
+            <span id="lastSaved">Chưa lưu</span>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div class="modal-overlay" id="deleteModalOverlay" onclick="closeDeleteModal()">
+        <div class="modal modal-small" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h2>Xác nhận xóa</h2>
+                <button class="modal-close" onclick="closeDeleteModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="delete-warning">⚠️ Bạn có chắc chắn muốn xóa?</p>
+                <p class="delete-note">Hành động này không thể hoàn tác.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeDeleteModal()">Hủy</button>
+                <button type="button" class="btn btn-danger" onclick="confirmDelete()">Xóa</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast">
+        <span class="toast-icon" id="toastIcon">✓</span>
+        <span class="toast-message" id="toastMessage"></span>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+
+</html>
